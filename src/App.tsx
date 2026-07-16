@@ -1,12 +1,12 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
-import { analyzeGrammar, GrammarFinding, markLabels, markSentence, splitSentences, translationChecks } from './grammar'
+import GrammarWorkbench from './GrammarWorkbench'
 
 type Chapter = { id: string; title: string; titleEn: string }
 type Config = { counts: { english: number; japanese: number; paired: number; grammarEntries: number; grammarChapters: number }; chapters: Chapter[]; defaultSlug: string; alignmentNotice: string }
 type SearchResult = { slug: string; title: string; tags: string[]; hasJapanese: boolean; context?: string; lineNo?: number }
 type TextBlock = { id: string; text: string; type: 'heading' | 'paragraph'; lineStart: number; lineEnd: number }
 type ParallelPair = { id: string; en: TextBlock; ja: TextBlock; status: 'aligned' | 'review' | 'missing-ja' | 'unmatched-ja'; confidence: number }
-type Article = SearchResult & { blocks: { english: number; japanese: number }; alignment: { aligned: number; total: number; method: string; reviewRequired: boolean }; pairs: ParallelPair[] }
+type Article = SearchResult & { sourceHash: string; blocks: { english: number; japanese: number }; alignment: { aligned: number; total: number; method: string; reviewRequired: boolean }; pairs: ParallelPair[] }
 type GrammarEntry = { id: string; title: string; titleEn: string; chapter: string; chapterId: string; section: string; summary: string; summaryEn: string }
 
 const statusCopy = {
@@ -51,11 +51,8 @@ function App() {
   const [article, setArticle] = useState<Article | null>(null)
   const [articleLoading, setArticleLoading] = useState(false)
   const [selectedPairId, setSelectedPairId] = useState('')
-  const [sentenceIndex, setSentenceIndex] = useState(0)
   const [showTranslation, setShowTranslation] = useState(true)
   const [visibleBlocks, setVisibleBlocks] = useState(60)
-  const [activeFindingId, setActiveFindingId] = useState('')
-  const [referenceEntries, setReferenceEntries] = useState<GrammarEntry[]>([])
   const [libraryQuery, setLibraryQuery] = useState('')
   const [libraryChapter, setLibraryChapter] = useState('')
   const [libraryEntries, setLibraryEntries] = useState<GrammarEntry[]>([])
@@ -96,7 +93,6 @@ function App() {
       setArticle(data)
       const firstReadable = data.pairs.find((pair: ParallelPair) => pair.en.type === 'paragraph' && !pair.en.id.includes('missing')) || data.pairs[0]
       setSelectedPairId(firstReadable?.id || '')
-      setSentenceIndex(0)
       setShowTranslation(data.hasJapanese)
       window.setTimeout(() => document.getElementById('article-reader')?.scrollTo({ top: 0 }), 0)
     } catch (caught) {
@@ -120,22 +116,6 @@ function App() {
   }, [])
 
   const selectedPair = useMemo(() => article?.pairs.find((pair) => pair.id === selectedPairId) || article?.pairs.find((pair) => pair.en.type === 'paragraph') || article?.pairs[0], [article, selectedPairId])
-  const sentences = useMemo(() => selectedPair ? splitSentences(selectedPair.en.text) : [], [selectedPair])
-  const sentence = sentences[Math.min(sentenceIndex, Math.max(0, sentences.length - 1))] || ''
-  const marked = useMemo(() => markSentence(sentence), [sentence])
-  const findings = useMemo(() => analyzeGrammar(sentence), [sentence])
-  const activeFinding = findings.find((finding) => finding.id === activeFindingId) || findings[0]
-  const checks = useMemo(() => selectedPair ? translationChecks(selectedPair.en.text, selectedPair.ja.text, Boolean(article?.hasJapanese && selectedPair.status !== 'missing-ja')) : [], [selectedPair, article])
-
-  useEffect(() => {
-    setSentenceIndex(0)
-  }, [selectedPairId])
-
-  useEffect(() => {
-    if (!activeFinding) return
-    setActiveFindingId(activeFinding.id)
-    fetch(`/api/grammar?q=${encodeURIComponent(activeFinding.referenceQuery)}&limit=3`).then((response) => response.json()).then((data) => setReferenceEntries(data.entries || [])).catch(() => setReferenceEntries([]))
-  }, [activeFinding?.id, activeFinding?.referenceQuery])
 
   const searchLibrary = async (event?: FormEvent) => {
     event?.preventDefault()
@@ -243,36 +223,7 @@ function App() {
           </div>
         </section>
 
-        {selectedPair && <section className="grammar-lab">
-          <header className="lab-head"><div><span className="lab-index">02</span><div><span className="eyebrow">GRAMMAR WORKBENCH / 文法ワークベンチ</span><h2>See what this sentence is doing.<small>この文が何をしているかを見る。</small></h2></div></div><span className="source-location">{article?.slug} · L{selectedPair.en.lineStart}</span></header>
-          <div className="sentence-picker"><Bi en="Choose a sentence" ja="分析する文を選択"/>{sentences.map((item, index) => <button className={sentenceIndex === index ? 'active' : ''} onClick={() => setSentenceIndex(index)} key={`${item}-${index}`}>{String(index + 1).padStart(2, '0')}<span>{item}</span></button>)}</div>
-          <div className="lab-grid">
-            <div className="visualizer-card">
-              <div className="card-kicker"><span>01</span><Bi en="Structure map" ja="構造マップ"/><small><Bi en="Hover over a marked word" ja="色付き語に触れて役割を確認"/></small></div>
-              <div className="marked-sentence">{marked.map((token, index) => <span className={`marked-token ${token.kind || ''}`} key={`${token.text}-${index}`}>{token.text}{token.kind && <span className="token-tip"><b>{token.labelEn}</b><small>{token.labelJa}</small></span>}</span>)}</div>
-              <div className="mark-legend">{Object.entries(markLabels).map(([kind, label]) => <span key={kind}><i className={kind}></i><Bi en={label.en} ja={label.ja} inline /></span>)}</div>
-              <div className="grammar-profile">
-                <div className="profile-axis"><span><Bi en="FORM" ja="形"/></span><i></i><span><Bi en="MEANING" ja="意味"/></span><i></i><span><Bi en="TRANSLATION" ja="訳"/></span></div>
-                <div className="profile-findings">{findings.slice(0, 6).map((finding, index) => <button className={`${finding.tone} ${activeFinding?.id === finding.id ? 'active' : ''}`} key={finding.id} onClick={() => setActiveFindingId(finding.id)} style={{ '--position': `${8 + (index * 84) / Math.max(1, Math.min(findings.length, 6) - 1)}%` } as React.CSSProperties}><span>{finding.nameEn}</span><small>{finding.nameJa}</small></button>)}</div>
-              </div>
-            </div>
-
-            <aside className="explanation-card">
-              <div className={`finding-accent ${activeFinding?.tone}`}></div>
-              <span className="card-number">CH.{activeFinding?.chapter}</span>
-              <p className="insight-label">GRAMMAR LENS / 文法レンズ</p>
-              <h3>{activeFinding?.nameEn}<small>{activeFinding?.nameJa}</small></h3>
-              <div className="bilingual-explanation"><p lang="en">{activeFinding?.explanationEn}</p><p lang="ja">{activeFinding?.explanationJa}</p></div>
-              <div className="evidence-chip"><Bi en="Detected signal" ja="検出した手掛かり"/><code>{activeFinding?.evidence}</code></div>
-              {referenceEntries[0] && <div className="reference-preview"><span><Icon name="book" size={14}/><Bi en="Royal Grammar reference" ja="ロイヤル英文法の参照項目" inline /></span><b>{referenceEntries[0].titleEn}</b><small lang="ja">{referenceEntries[0].title}</small><button onClick={() => { setLibraryQuery(activeFinding?.referenceQuery || ''); changeView('grammar'); window.scrollTo({ top: 0 }) }}><Bi en="Open reference" ja="参照項目を開く" inline /><Icon name="arrow" size={14}/></button></div>}
-            </aside>
-          </div>
-
-          <div className="review-grid">
-            <div className="source-focus"><div className="review-title"><span>03</span><Bi en="Source and optional comparison" ja="原文と任意の対訳"/></div><div className="focus-columns"><blockquote lang="en"><small>EN · SOURCE / 原文</small>{selectedPair.en.text}</blockquote>{article?.hasJapanese && selectedPair.status !== 'missing-ja' ? <blockquote lang="ja"><small>JP · CANDIDATE ALIGNMENT / 対応候補</small>{selectedPair.ja.text}</blockquote> : <div className="no-translation"><Icon name="language"/><Bi en="No Japanese article translation is required. Grammar guidance remains fully bilingual." ja="日本語の記事訳は必須ではありません。文法解説は常に日英併記です。"/></div>}</div></div>
-            <div className="translation-audit"><div className="review-title"><span>04</span><Bi en="Nuance checks" ja="ニュアンス確認"/></div>{checks.map((check) => <div className={`check-row ${check.level}`} key={check.id}><i>{check.level === 'warning' ? '!' : check.level === 'review' ? '?' : '✓'}</i><div><b>{check.titleEn}</b><small>{check.titleJa}</small><p>{check.detailEn}</p><p lang="ja">{check.detailJa}</p></div></div>)}</div>
-          </div>
-        </section>}
+        {selectedPair && article && <GrammarWorkbench slug={article.slug} pair={selectedPair} hasJapanese={article.hasJapanese}/>}
       </main> : <main className="atlas-page">
         <section className="atlas-hero"><span className="eyebrow">COMPLETE REFERENCE / 全文法リファレンス</span><h1>The grammar atlas.<small>英文法を、迷わず辿る。</small></h1><p><span>Search all {config?.counts.grammarEntries || 395} entries across {config?.counts.grammarChapters || 24} chapters. Every reference adds an English learning lens beside the original Japanese explanation.</span><small>{config?.counts.grammarChapters || 24}章・{config?.counts.grammarEntries || 395}項目を横断検索し、日本語の原典解説と英語の学習ガイドを並べて表示します。</small></p></section>
         <section className="atlas-search"><form onSubmit={searchLibrary}><Icon name="search"/><div><label htmlFor="grammar-query"><Bi en="Search a rule, form, or meaning" ja="文法・構文・意味を検索"/></label><input id="grammar-query" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)} placeholder="passive voice / 受動態 / §271…"/></div><button className="primary-button"><Bi en="Search atlas" ja="事典を検索" inline/><Icon name="arrow" size={15}/></button></form></section>

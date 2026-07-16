@@ -1,4 +1,5 @@
 import { access, readFile, readdir } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 
 const MISSING_JA = '日本語訳はコーパスに収録されていません。'
@@ -338,7 +339,7 @@ export async function loadArticle(paths, catalog, slug) {
   const jaBlocks = jaRaw ? parseWikidotBlocks(jaRaw, 'ja') : []
   const pairs = alignBlocks(enBlocks, jaBlocks)
   const aligned = pairs.filter((pair) => pair.status === 'aligned').length
-  return { ...meta, hasJapanese: Boolean(jaRaw), blocks: { english: enBlocks.length, japanese: jaBlocks.length }, alignment: { aligned, total: pairs.length, method: 'structure-and-anchor-dp', reviewRequired: true }, pairs }
+  return { ...meta, sourceHash: createHash('sha256').update(enRaw).digest('hex'), hasJapanese: Boolean(jaRaw), blocks: { english: enBlocks.length, japanese: jaBlocks.length }, alignment: { aligned, total: pairs.length, method: 'structure-and-anchor-dp', reviewRequired: true }, pairs }
 }
 
 export function parseTextSearchTsv(stdout, catalog) {

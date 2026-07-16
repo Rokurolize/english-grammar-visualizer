@@ -1,23 +1,43 @@
 {
   "name": "clause-english-grammar-visualizer",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "node server.mjs",
     "build": "tsc -b && vite build",
     "start": "node server.mjs --production",
-    "test": "node --test server/*.test.mjs"
+    "test": "npm run test:server && npm run test:unit",
+    "test:server": "node --test server/*.test.mjs",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "grammar:python:setup": "node scripts/setup-grammar-python.mjs",
+    "grammar:index:build": "node scripts/grammar-index-build.mjs",
+    "grammar:index:verify": "node scripts/grammar-index-verify.mjs",
+    "grammar:index:fetch": "node scripts/grammar-index-fetch.mjs",
+    "grammar:index:package": "node scripts/grammar-index-package.mjs"
   },
   "dependencies": {
+    "@react-three/drei": "10.7.7",
+    "@react-three/fiber": "9.6.1",
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "typescript": "latest"
+    "three": "0.185.1",
+    "typescript": "latest",
+    "vite": "latest"
   },
   "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@testing-library/jest-dom": "6.6.4",
+    "@testing-library/react": "16.3.0",
     "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "@types/react-dom": "latest",
+    "@types/three": "0.185.0",
+    "jsdom": "26.1.0",
+    "vitest": "3.2.7"
   }
 }

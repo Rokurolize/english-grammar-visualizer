@@ -7,3 +7,6 @@ vite.config.d.ts
 *.local
 .env
 .cache/
+release-assets/
+playwright-report/
+test-results/
