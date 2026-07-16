@@ -1,0 +1,17 @@
+{
+  "lockVersion": 1,
+  "repository": "Rokurolize/english-grammar-visualizer",
+  "tag": "v0.2.0",
+  "schemaVersion": 1,
+  "corpusSnapshot": "968f8b51cd6d0fa5acd16f411df5f21f2e34379765653f17c683c6e5e2e76a30",
+  "asset": {
+    "name": "grammar-index-schema1-968f8b51cd6d.sqlite.gz",
+    "url": "https://github.com/Rokurolize/english-grammar-visualizer/releases/download/v0.2.0/grammar-index-schema1-968f8b51cd6d.sqlite.gz",
+    "sha256": "74727bf6d2ad4f7b93172036efe6bd30eada82abbaa15d68100eed1f7b08ebcb"
+  },
+  "manifest": {
+    "name": "grammar-index-schema1-968f8b51cd6d.sqlite.gz.manifest.json",
+    "url": "https://github.com/Rokurolize/english-grammar-visualizer/releases/download/v0.2.0/grammar-index-schema1-968f8b51cd6d.sqlite.gz.manifest.json",
+    "sha256": "882824dfee318eae10602fdf38d25018421ec1d90f236728d4109a05c871e86b"
+  }
+}
